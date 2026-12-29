@@ -1,0 +1,164 @@
+{
+  "$schema": "../tasks-schema.json",
+  "description": "Production-oriented AWS microservices, infrastructure, CI/CD and governance modernization",
+  "tasks": [
+    {
+      "type": "security",
+      "id": "001-preflight-sensitive-information",
+      "description": "Scan the repository and pipeline inputs for sensitive information",
+      "reason": "Sensitive information must be detected and removed before source, infrastructure or build processing begins.",
+      "requirements": "Run secret and sensitive-data detection across source files, Terraform configuration, environment files, build specifications, container contexts and Git history. Detect credentials, private keys, tokens, account identifiers, connection strings, secrets and hard-coded authorization data. Fail closed and block every downstream pipeline stage until findings are resolved or formally approved for false-positive handling. Preserve evidence and remediation guidance without exposing secret values.",
+      "dependencies": [],
+      "skills": [
+        {
+          "name": "cwe-credentials-secrets",
+          "location": "builtin"
+        }
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "setupBaseline",
+      "id": "002-setup-baseline",
+      "description": "Create the frozen source and behavior baseline",
+      "reason": "Real AWS integration verification requires a reproducible pre-change behavior snapshot.",
+      "requirements": "Snapshot the project source, record the HTTP routes and responses, and define real/mock infrastructure decisions for every external dependency. Preserve existing service names and ports as compatibility contracts.",
+      "snapshotFolder": ".",
+      "dependencies": [
+        "001-preflight-sensitive-information"
+      ]
+    },
+    {
+      "type": "infrastructure",
+      "id": "003-provision-aws-platform",
+      "description": "Provision modular AWS staging and production infrastructure",
+      "reason": "The existing Terraform does not provide environment separation or a production network platform.",
+      "requirements": "Create reusable Terraform modules and environment-specific configuration for AWS account 548150533884 in us-east-1. Provision or configure private ECS/Fargate tasks, VPCs, subnets, security groups, an HTTPS load balancer, ECR repositories, logging, alarms and lifecycle controls. Use least-privilege IAM and encrypted data stores. Define staging as the real integration-test target.",
+      "dependencies": [
+        "001-preflight-sensitive-information"
+      ],
+      "iacType": "terraform",
+      "provision": true,
+      "environmentConfiguration": "AWS account 548150533884; region us-east-1; environment production",
+      "skills": [
+        {
+          "name": "infrastructure-terraform-generation",
+          "location": "builtin"
+        }
+      ]
+    },
+    {
+      "type": "upgrade",
+      "id": "004-upgrade-runtime-toolchain",
+      "description": "Upgrade application runtimes and build toolchains",
+      "reason": "Outdated Node.js, Python and Go bases increase operational and security risk.",
+      "requirements": "Upgrade Node.js to a supported LTS release, Python to a supported release and Go to a supported release. Update framework dependencies and lockfiles, remove debug behavior and preserve the existing HTTP routes, response text and container ports.",
+      "dependencies": [
+        "001-preflight-sensitive-information"
+      ],
+      "skills": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "005-harden-containers-supply-chain",
+      "description": "Harden containers and qualify native CPU architectures",
+      "reason": "The current containers are mutable demonstration images built from obsolete bases.",
+      "requirements": "Create minimal non-root immutable images for AMD64 and ARM64. Add deterministic builds, health checks, reproducible dependency installation and pinned supply-chain sources. Generate SBOMs, scan images, sign or attest provenance and reject critical policy violations.",
+      "dependencies": [
+        "004-upgrade-runtime-toolchain"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "006-secure-reliable-observable-platform",
+      "description": "Secure and operate the ECS platform",
+      "reason": "The prototype lacks production networking, secrets, reliability and observability controls.",
+      "requirements": "Place ECS tasks in private subnets behind controlled load-balancing ingress. Use least-privilege task roles, Secrets Manager, KMS encryption and HTTPS. Add ECS and application health checks, autoscaling, deployment rollback, CloudWatch logs and metrics, dashboards, alarms and cost budgets. Preserve backwards-compatible service endpoints.",
+      "dependencies": [
+        "005-harden-containers-supply-chain"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "007-govern-aws-cicd",
+      "description": "Automate testing, scanning and deployment authorization",
+      "reason": "The existing pipeline has no approval gates or post-build quality controls.",
+      "requirements": "Keep AWS CodeCommit, CodePipeline, CodeBuild and ECS. Add unit and integration test stages, multi-architecture builds, SBOM creation, image scanning, provenance, non-production promotion and explicit independent deployment approval. Define automatic rollback, stale-artifact lifecycle controls and auditable release evidence.",
+      "dependencies": [
+        "006-secure-reliable-observable-platform"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "integrationTest",
+      "id": "008-integration-test",
+      "description": "Build integration tests and verify AWS staging",
+      "reason": "Real AWS staging verification is required before production promotion.",
+      "requirements": "Build integration tests against the provisioned staging environment in AWS account 548150533884, region us-east-1. Verify route compatibility, HTTPS behavior, private networking, health checks, logs, metrics and rollback/recovery procedures.",
+      "dependencies": [
+        "002-setup-baseline",
+        "003-provision-aws-platform",
+        "004-upgrade-runtime-toolchain",
+        "005-harden-containers-supply-chain",
+        "006-secure-reliable-observable-platform",
+        "007-govern-aws-cicd"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "security",
+      "id": "009-remediate-cves",
+      "description": "Complete supply-chain and CVE remediation",
+      "reason": "Vulnerability remediation must be completed before release authorization.",
+      "requirements": "Remediate dependency and image vulnerabilities, document major-version breaking risks and verify staging behavior. Require signed evidence, least-privilege policy review and independent security approval before production release.",
+      "dependencies": [
+        "008-integration-test"
+      ],
+      "skills": [
+        {
+          "name": "cve-remediation",
+          "location": "builtin"
+        }
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    }
+  ],
+  "metadata": {
+    "planName": "runtime-ci-modernization",
+    "projectName": "microservice-cicd-project-with-terraform",
+    "language": "mixed Node.js/Python/Go",
+    "createdAt": "2026-12-28T21:48:57.426-05:00",
+    "version": "1.0"
+  }
+}
