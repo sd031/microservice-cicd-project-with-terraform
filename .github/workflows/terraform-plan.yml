@@ -1,0 +1,61 @@
+name: Terraform validation and plan
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  terraform-plan:
+    name: Secret preflight and Terraform plan
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: us-east-1
+      TF_IN_AUTOMATION: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan for sensitive information
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: terraform-plan
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform format check
+        working-directory: terraform_infra_deployment
+        run: terraform fmt -check -recursive
+
+      - name: Terraform init
+        working-directory: terraform_infra_deployment
+        run: terraform init -input=false
+
+      - name: Terraform validate
+        working-directory: terraform_infra_deployment
+        run: terraform validate
+
+      - name: Terraform plan
+        working-directory: terraform_infra_deployment
+        run: terraform plan -input=false
